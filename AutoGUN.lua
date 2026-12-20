@@ -1,7 +1,7 @@
 script_name("AutoGUN")
-script_version("4.4.7")
+script_version("4.4.8")
 
-local VERSION = "4.4.7"
+local VERSION = "4.4.8"
 script_author("timmu")
 
 require "lib.moonloader"
@@ -110,20 +110,35 @@ end
 local info, err, ok
 local downloadStatus = require("moonloader").download_status
 
--- downloadUrlToFile emits progress/status notifications, not HTTP status codes.
--- Only STATUS_ENDDOWNLOADDATA means the file data is ready; STATUSEX_ENDDOWNLOAD
--- is the final notification and represents failure only if no data-complete event arrived.
+-- downloadUrlToFile emits BINDSTATUS notifications (1..60), not HTTP status codes.
+-- STATUS_ENDDOWNLOADDATA means the file data is ready, but some downloads finish
+-- with STATUSEX_ENDDOWNLOAD only (small files, cached responses, some MoonLoader
+-- builds never emit the data-complete status), so the final notification decides
+-- by the file that actually arrived: content present -> success, otherwise failure.
 local function downloadFile(url, path, onComplete, onError)
-    local completed = false
-    downloadUrlToFile(url, path, function(_, status)
-        if status == downloadStatus.STATUS_ENDDOWNLOADDATA then
-            if completed then return end
-            completed = true
+    local finished = false
+    local function fileHasContent()
+        local file = io.open(path, "rb")
+        if not file then return false end
+        local size = file:seek("end")
+        file:close()
+        return (tonumber(size) or 0) > 0
+    end
+    local function finish(success)
+        if finished then return end
+        finished = true
+        if success then
             onComplete()
-        elseif status == downloadStatus.STATUSEX_ENDDOWNLOAD and not completed then
-            completed = true
+        else
             os.remove(path)
             onError()
+        end
+    end
+    downloadUrlToFile(url, path, function(_, status)
+        if status == downloadStatus.STATUS_ENDDOWNLOADDATA then
+            finish(true)
+        elseif status == downloadStatus.STATUSEX_ENDDOWNLOAD then
+            finish(fileHasContent())
         end
     end)
 end
