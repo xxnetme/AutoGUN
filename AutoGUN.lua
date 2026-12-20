@@ -1,7 +1,7 @@
 script_name("AutoGUN")
-script_version("4.4.13")
+script_version("4.4.14")
 
-local VERSION = "4.4.13"
+local VERSION = "4.4.14"
 script_author("timmu")
 
 require "lib.moonloader"
@@ -204,8 +204,12 @@ local function checkForUpdate(manual)
         end
         print("[AutoGUN] update check: v" .. remoteVersion .. " available, updating from v" .. currentVersion)
 
-        sampAddChatMessage(toGameEncoding("{38BDF8}[AutoGUN] [i]{F8FAFC} Доступно обновление: v" .. remoteVersion), -1)
-        sampAddChatMessage(toGameEncoding("{38BDF8}[AutoGUN] [i]{F8FAFC} Текущая версия: v" .. currentVersion), -1)
+        -- info() instead of a raw sampAddChatMessage: toGameEncoding is declared
+        -- further down the file and is not visible here (it would resolve to a
+        -- nil global and abort the update), while info() already applies the
+        -- encoding conversion, the [AutoGUN] prefix and message chunking.
+        info("Доступно обновление: v" .. remoteVersion)
+        info("Текущая версия: v" .. currentVersion)
 
         downloadFile(uncachedUrl(UPDATE_CHECKSUM_URL), checksumPath, function()
             local manifest = readSmallFile(checksumPath)
