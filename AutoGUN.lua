@@ -1,7 +1,7 @@
 script_name("AutoGUN")
-script_version("4.4.14")
+script_version("4.4.15")
 
-local VERSION = "4.4.14"
+local VERSION = "4.4.15"
 script_author("timmu")
 
 require "lib.moonloader"
@@ -2077,6 +2077,11 @@ local function checkBinds()
 end
 
 function main()
+    -- The updater keeps AutoGUN.lua.autogun-backup next to the script until a
+    -- successful reload; reaching main() means the current file loaded fine,
+    -- so the leftover backup is stale and can be removed.
+    os.remove(thisScript().path .. ".autogun-backup")
+
     repeat wait(0) until isSampAvailable()
 
     loadWeapons()
