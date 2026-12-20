@@ -1929,6 +1929,12 @@ if guiAvailable then
                             imgui.TextDisabled(guiText("Конфигурация хранится в AutoGUN.ini."))
                         end
                         imgui.Spacing()
+                        if imgui.Button(guiText("ПРОВЕРИТЬ ОБНОВЛЕНИЯ"), imgui.ImVec2(210, 36)) then
+                            lua_thread.create(function()
+                                checkForUpdate(true)
+                            end)
+                        end
+                        imgui.Spacing()
                         imgui.TextDisabled(guiText("Версия " .. VERSION .. "  |  Автор timmu  |  GUI не обязателен для работы команд и биндов."))
                         imgui.EndChild()
                     end
