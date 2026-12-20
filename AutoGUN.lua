@@ -11,9 +11,13 @@ local inicfg = require "inicfg"
 
 -- GitHub auto-update: public raw files; no token is needed.
 local UPDATE_VERSION_URL = "https://raw.githubusercontent.com/xxnetme/AutoGUN/main/version.txt"
+local UPDATE_CHECKSUM_URL = "https://raw.githubusercontent.com/xxnetme/AutoGUN/main/checksum.txt"
 local UPDATE_SCRIPT_URL = "https://raw.githubusercontent.com/xxnetme/AutoGUN/main/AutoGUN.lua"
 local UPDATE_CHECK_DELAY_MS = 5000
 local UPDATE_TMP_SUFFIX = ".autogun-update.tmp"
+local UPDATE_CHECKSUM_TMP = "autogun-checksum.tmp"
+local UPDATE_MIN_SIZE = 1024
+local UPDATE_MAX_SIZE = 1024 * 1024
 
 local function versionParts(value)
     local parts = {}
@@ -33,59 +37,145 @@ local function versionIsNewer(remote, current)
 end
 
 local function readSmallFile(path)
-    local f = io.open(path, "r")
+    local f = io.open(path, "rb")
     if not f then return nil end
     local value = f:read("*a")
     f:close()
     return value and value:match("^%s*(.-)%s*$") or nil
 end
 
+local function crc32File(path)
+    local bit = bit or bit32
+    if not bit then return nil, "bit library unavailable" end
+
+    local file = io.open(path, "rb")
+    if not file then return nil, "file cannot be opened" end
+    local crc = 0xFFFFFFFF
+    local bytes = 0
+    local lookup = {}
+    for i = 0, 255 do
+        local value = i
+        for _ = 1, 8 do
+            if bit.band(value, 1) ~= 0 then
+                value = bit.bxor(bit.rshift(value, 1), 0xEDB88320)
+            else
+                value = bit.rshift(value, 1)
+            end
+        end
+        lookup[i] = value
+    end
+
+    while true do
+        local chunk = file:read(8192)
+        if not chunk then break end
+        bytes = bytes + #chunk
+        for i = 1, #chunk do
+            local index = bit.band(bit.bxor(crc, chunk:byte(i)), 0xFF)
+            crc = bit.bxor(bit.rshift(crc, 8), lookup[index])
+        end
+    end
+    file:close()
+    return string.format("%08x", bit.bnot(crc)), bytes
+end
+
+local function validateUpdateFile(path, expectedVersion, expectedChecksum)
+    local checksum, sizeOrError = crc32File(path)
+    if not checksum then return false, sizeOrError end
+    local size = sizeOrError
+    if size < UPDATE_MIN_SIZE or size > UPDATE_MAX_SIZE then
+        return false, "unexpected file size: " .. tostring(size)
+    end
+    if checksum:lower() ~= tostring(expectedChecksum):lower() then
+        return false, "checksum mismatch"
+    end
+
+    local file = io.open(path, "r")
+    if not file then return false, "file cannot be opened" end
+    local firstLine = file:read("*l") or ""
+    local secondLine = file:read("*l") or ""
+    file:close()
+
+    if not firstLine:match('^%s*script_name%s*%(%s*"AutoGUN"%s*%)') then
+        return false, "invalid script header"
+    end
+    local embeddedVersion = secondLine:match('script_version%s*%(%s*"([%d%.]+)"%s*%)')
+    if not embeddedVersion or embeddedVersion ~= expectedVersion then
+        return false, "version inside script does not match manifest"
+    end
+    return true
+end
+
 local function checkForUpdate()
     if type(downloadUrlToFile) ~= "function" then return end
+
     local versionPath = getGameDirectory() .. "\\moonloader\\autogun-version.tmp"
+    local checksumPath = getGameDirectory() .. "\\moonloader\\" .. UPDATE_CHECKSUM_TMP
+
     downloadUrlToFile(UPDATE_VERSION_URL, versionPath, function(_, status)
         if status ~= 200 then os.remove(versionPath); return end
         local remoteVersion = readSmallFile(versionPath)
         os.remove(versionPath)
         if not remoteVersion or not remoteVersion:match("^%d+%.?[%d%.]*$") then return end
+
         local currentVersion = VERSION
         if not versionIsNewer(remoteVersion, currentVersion) then return end
 
         sampAddChatMessage("{38BDF8}[AutoGUN] [i]{F8FAFC} Доступно обновление: v" .. remoteVersion, -1)
         sampAddChatMessage("{38BDF8}[AutoGUN] [i]{F8FAFC} Текущая версия: v" .. currentVersion, -1)
-        local scriptPath = thisScript().path
-        local tempPath = scriptPath .. UPDATE_TMP_SUFFIX
-        downloadUrlToFile(UPDATE_SCRIPT_URL, tempPath, function(_, downloadStatus)
-            if downloadStatus ~= 200 then
-                os.remove(tempPath)
-                sampAddChatMessage("{FB7185}[AutoGUN]{F8FAFC} Update download failed.", -1)
-                return
-            end
-            local candidate = io.open(tempPath, "r")
-            if not candidate then return end
-            local firstLine = candidate:read("*l") or ""
-            candidate:close()
-            if not firstLine:find("script_name", 1, true) then
-                os.remove(tempPath)
-                sampAddChatMessage("{FB7185}[AutoGUN]{F8FAFC} Invalid update file; current version kept.", -1)
+
+        downloadUrlToFile(UPDATE_CHECKSUM_URL, checksumPath, function(_, checksumStatus)
+            if checksumStatus ~= 200 then
+                os.remove(checksumPath)
+                sampAddChatMessage("{FB7185}[AutoGUN]{F8FAFC} Update verification manifest unavailable; current version kept.", -1)
                 return
             end
 
-            local backupPath = scriptPath .. ".autogun-backup"
-            os.remove(backupPath)
-            if not os.rename(scriptPath, backupPath) then
-                os.remove(tempPath)
-                sampAddChatMessage("{FBBF24}[AutoGUN]{F8FAFC} Update downloaded but could not replace the file.", -1)
+            local manifest = readSmallFile(checksumPath)
+            os.remove(checksumPath)
+            local manifestVersion, expectedChecksum = manifest and manifest:match("^(%d+%.?[%d%.]*)|([%x]+)$")
+            if manifestVersion ~= remoteVersion or not expectedChecksum or #expectedChecksum ~= 8 then
+                sampAddChatMessage("{FB7185}[AutoGUN]{F8FAFC} Invalid update verification manifest; current version kept.", -1)
                 return
             end
-            if not os.rename(tempPath, scriptPath) then
-                os.rename(backupPath, scriptPath)
-                os.remove(tempPath)
-                sampAddChatMessage("{FB7185}[AutoGUN]{F8FAFC} Install failed; restored previous version.", -1)
-                return
-            end
-            os.remove(backupPath)
-            sampAddChatMessage("{34D399}[AutoGUN]{F8FAFC} Updated to " .. remoteVersion .. ". Reload the script or restart the game.", -1)
+
+            local scriptPath = thisScript().path
+            local tempPath = scriptPath .. UPDATE_TMP_SUFFIX
+            downloadUrlToFile(UPDATE_SCRIPT_URL, tempPath, function(_, downloadStatus)
+                if downloadStatus ~= 200 then
+                    os.remove(tempPath)
+                    sampAddChatMessage("{FB7185}[AutoGUN]{F8FAFC} Update download failed; current version kept.", -1)
+                    return
+                end
+
+                local valid, validationError = validateUpdateFile(tempPath, remoteVersion, expectedChecksum)
+                if not valid then
+                    os.remove(tempPath)
+                    sampAddChatMessage("{FB7185}[AutoGUN]{F8FAFC} Update rejected: " .. tostring(validationError) .. ".", -1)
+                    return
+                end
+
+                local backupPath = scriptPath .. ".autogun-backup"
+                os.remove(backupPath)
+                if not os.rename(scriptPath, backupPath) then
+                    os.remove(tempPath)
+                    sampAddChatMessage("{FBBF24}[AutoGUN]{F8FAFC} Update verified, but backup creation failed; current version kept.", -1)
+                    return
+                end
+
+                if not os.rename(tempPath, scriptPath) then
+                    local restored = os.rename(backupPath, scriptPath)
+                    os.remove(tempPath)
+                    if restored then
+                        sampAddChatMessage("{FB7185}[AutoGUN]{F8FAFC} Install failed; previous version restored.", -1)
+                    else
+                        sampAddChatMessage("{FB7185}[AutoGUN]{F8FAFC} CRITICAL: install and rollback failed. Backup: " .. backupPath, -1)
+                    end
+                    return
+                end
+
+                -- Keep the backup until MoonLoader reloads successfully; do not delete it here.
+                sampAddChatMessage("{34D399}[AutoGUN]{F8FAFC} Update v" .. remoteVersion .. " verified and installed. Reload the script or restart the game.", -1)
+            end)
         end)
     end)
 end
