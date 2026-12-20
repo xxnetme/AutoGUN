@@ -1,7 +1,7 @@
 {
   "name": "AutoGUN",
-  "version": "4.4.8",
+  "version": "4.4.9",
   "download_url": "https://raw.githubusercontent.com/xxnetme/AutoGUN/main/AutoGUN.lua",
-  "notes": "v4.4.8: fix update check completion detection - accept STATUSEX_ENDDOWNLOAD with received file data as success when a MoonLoader build skips STATUS_ENDDOWNLOADDATA, ending false 'download failed' errors.",
+  "notes": "v4.4.9: route the remaining Russian update notices through the game-encoding conversion so they match the rest of the chat output; document the checksum release step.",
   "version_url": "https://raw.githubusercontent.com/xxnetme/AutoGUN/main/version.txt"
 }

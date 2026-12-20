@@ -1,6 +1,6 @@
 # AutoGUN
 
-MoonLoader / SA-MP Lua script. Current release: **4.4.8**.
+MoonLoader / SA-MP Lua script. Current release: **4.4.9**.
 
 ## Files
 
@@ -10,12 +10,21 @@ MoonLoader / SA-MP Lua script. Current release: **4.4.8**.
 
 ## Update behavior
 
-After SA-MP becomes available, the script waits five seconds and checks `version.txt` on this public repository. If a higher version is found, it downloads `AutoGUN.lua` to a temporary file, checks that it looks like a Lua script, replaces the installed file with a backup/rollback path, and asks the user to reload the script or restart the game. No GitHub token is used by clients.
+After SA-MP becomes available, the script waits five seconds and checks `version.txt` on this public repository (manual check: `/gunupdate` or the settings button). When a higher version is found it downloads `checksum.txt`, then `AutoGUN.lua` into a temporary file, and installs it only after every check passes:
+
+- CRC32 of the downloaded file matches the checksum manifest;
+- file size stays within sane limits;
+- it starts with `script_name("AutoGUN")` and the embedded `script_version(...)` matches the manifest.
+
+The installed script is first renamed to `AutoGUN.lua.autogun-backup`; if the swap fails, the backup is restored. After a successful update the script asks you to reload it or restart the game. No GitHub token is used by clients.
 
 ## Publishing a release
 
-1. Update the script's `script_version(...)` and the updater's current-version string in `AutoGUN.lua`.
+1. Bump `script_version(...)` and `VERSION` in `AutoGUN.lua`.
 2. Set the matching version in `version.txt` and `release.json`.
-3. Commit and push all files to the `main` branch. The repository must remain public for unauthenticated downloads.
+3. Recompute `checksum.txt` as `<version>|<crc32 of AutoGUN.lua>` — 8 lowercase hex digits.
+4. Commit **all** files together and push to `main`; a release whose checksum does not match the script is rejected by clients.
+5. Tag the commit `v<version>` and create a matching GitHub release.
+6. The repository must remain public for unauthenticated downloads.
 
 Never include access tokens in the repository, source code, or URLs. Test updates on a copy before distributing them.
