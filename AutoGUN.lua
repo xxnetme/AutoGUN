@@ -1,7 +1,7 @@
 script_name("AutoGUN")
-script_version("4.4.3")
+script_version("4.4.4")
 
-local VERSION = "4.4.3"
+local VERSION = "4.4.4"
 script_author("timmu")
 
 require "lib.moonloader"
@@ -107,20 +107,35 @@ local function validateUpdateFile(path, expectedVersion, expectedChecksum)
     return true
 end
 
-local function checkForUpdate()
-    if type(downloadUrlToFile) ~= "function" then return end
+local function checkForUpdate(manual)
+    manual = manual == true
+    if type(downloadUrlToFile) ~= "function" then
+        if manual then err("Функция загрузки недоступна в этой версии MoonLoader") end
+        return
+    end
+    if manual then info("Проверяю наличие обновлений...") end
 
     local versionPath = getGameDirectory() .. "\\moonloader\\autogun-version.tmp"
     local checksumPath = getGameDirectory() .. "\\moonloader\\" .. UPDATE_CHECKSUM_TMP
 
     downloadUrlToFile(UPDATE_VERSION_URL, versionPath, function(_, status)
-        if status ~= 200 then os.remove(versionPath); return end
+        if status ~= 200 then
+            os.remove(versionPath)
+            if manual then err("Не удалось проверить обновления (HTTP " .. tostring(status) .. ")") end
+            return
+        end
         local remoteVersion = readSmallFile(versionPath)
         os.remove(versionPath)
-        if not remoteVersion or not remoteVersion:match("^%d+%.?[%d%.]*$") then return end
+        if not remoteVersion or not remoteVersion:match("^%d+%.?[%d%.]*$") then
+            if manual then err("Сервер вернул некорректную версию") end
+            return
+        end
 
         local currentVersion = VERSION
-        if not versionIsNewer(remoteVersion, currentVersion) then return end
+        if not versionIsNewer(remoteVersion, currentVersion) then
+            if manual then ok("Установлена последняя версия: v" .. currentVersion) end
+            return
+        end
 
         sampAddChatMessage("{38BDF8}[AutoGUN] [i]{F8FAFC} Доступно обновление: v" .. remoteVersion, -1)
         sampAddChatMessage("{38BDF8}[AutoGUN] [i]{F8FAFC} Текущая версия: v" .. currentVersion, -1)
@@ -128,6 +143,7 @@ local function checkForUpdate()
         downloadUrlToFile(UPDATE_CHECKSUM_URL, checksumPath, function(_, checksumStatus)
             if checksumStatus ~= 200 then
                 os.remove(checksumPath)
+                if manual then err("Не удалось загрузить манифест проверки (HTTP " .. tostring(checksumStatus) .. ")") end
                 sampAddChatMessage("{FB7185}[AutoGUN]{F8FAFC} Update verification manifest unavailable; current version kept.", -1)
                 return
             end
@@ -136,6 +152,7 @@ local function checkForUpdate()
             os.remove(checksumPath)
             local manifestVersion, expectedChecksum = manifest and manifest:match("^(%d+%.?[%d%.]*)|([%x]+)$")
             if manifestVersion ~= remoteVersion or not expectedChecksum or #expectedChecksum ~= 8 then
+                if manual then err("Манифест обновления повреждён или не соответствует версии") end
                 sampAddChatMessage("{FB7185}[AutoGUN]{F8FAFC} Invalid update verification manifest; current version kept.", -1)
                 return
             end
@@ -145,6 +162,7 @@ local function checkForUpdate()
             downloadUrlToFile(UPDATE_SCRIPT_URL, tempPath, function(_, downloadStatus)
                 if downloadStatus ~= 200 then
                     os.remove(tempPath)
+                    if manual then err("Не удалось скачать обновление (HTTP " .. tostring(downloadStatus) .. ")") end
                     sampAddChatMessage("{FB7185}[AutoGUN]{F8FAFC} Update download failed; current version kept.", -1)
                     return
                 end
@@ -152,6 +170,7 @@ local function checkForUpdate()
                 local valid, validationError = validateUpdateFile(tempPath, remoteVersion, expectedChecksum)
                 if not valid then
                     os.remove(tempPath)
+                    if manual then err("Проверка обновления не пройдена: " .. tostring(validationError)) end
                     sampAddChatMessage("{FB7185}[AutoGUN]{F8FAFC} Update rejected: " .. tostring(validationError) .. ".", -1)
                     return
                 end
@@ -160,6 +179,7 @@ local function checkForUpdate()
                 os.remove(backupPath)
                 if not os.rename(scriptPath, backupPath) then
                     os.remove(tempPath)
+                    if manual then err("Не удалось создать резервную копию скрипта") end
                     sampAddChatMessage("{FBBF24}[AutoGUN]{F8FAFC} Update verified, but backup creation failed; current version kept.", -1)
                     return
                 end
@@ -168,6 +188,7 @@ local function checkForUpdate()
                     local restored = os.rename(backupPath, scriptPath)
                     os.remove(tempPath)
                     if restored then
+                        if manual then err("Установка не удалась. Предыдущая версия восстановлена") end
                         sampAddChatMessage("{FB7185}[AutoGUN]{F8FAFC} Install failed; previous version restored.", -1)
                     else
                         sampAddChatMessage("{FB7185}[AutoGUN]{F8FAFC} CRITICAL: install and rollback failed. Backup: " .. backupPath, -1)
@@ -176,7 +197,8 @@ local function checkForUpdate()
                 end
 
                 -- Keep the backup until MoonLoader reloads successfully; do not delete it here.
-                sampAddChatMessage("{34D399}[AutoGUN]{F8FAFC} Update v" .. remoteVersion .. " verified and installed. Reload the script or restart the game.", -1)
+                if manual then ok("Обновление v" .. remoteVersion .. " установлено. Перезагрузи скрипт или игру.")
+                else sampAddChatMessage("{34D399}[AutoGUN]{F8FAFC} Update v" .. remoteVersion .. " verified and installed. Reload the script or restart the game.", -1) end
             end)
         end)
     end)
@@ -1041,6 +1063,7 @@ local function help()
     line(UI.accent .. "/listbinds" .. UI.muted .. " - показать бинды")
     line(UI.accent .. "/gunui" .. UI.muted .. " - открыть панель AutoGUN")
     line(UI.accent .. "/gunscan" .. UI.muted .. " - сканировать список оружия из /gun")
+    line(UI.accent .. "/gunupdate" .. UI.muted .. " - вручную проверить обновления")
     line(UI.accent .. "/bindgui" .. UI.muted .. " - открыть вкладку биндов (совместимость)")
     line(UI.accent .. "/gunstop" .. UI.muted .. " - отменить выдачу")
 end
@@ -1987,6 +2010,7 @@ function main()
     registerControlCommand("bindgui", openBindGui)
     registerControlCommand("gunui", openMainGui)
     registerControlCommand("gunscan", startGunScan)
+    registerControlCommand("gunupdate", function() checkForUpdate(true) end)
     registerControlCommand("gunhelp", help)
     registerControlCommand("gunstop", function()
         if state.active then
