@@ -1,7 +1,7 @@
 script_name("AutoGUN")
-script_version("4.4.15")
+script_version("4.4.16")
 
-local VERSION = "4.4.15"
+local VERSION = "4.4.16"
 script_author("timmu")
 
 require "lib.moonloader"
@@ -198,7 +198,10 @@ local function checkForUpdate(manual)
 
         local currentVersion = VERSION
         if not versionIsNewer(remoteVersion, currentVersion) then
-            print("[AutoGUN] update check: installed v" .. currentVersion .. " is the latest")
+            -- Log what the server actually returned: if it differs from the
+            -- installed version, the check hit stale content (CDN/origin
+            -- propagation) and the report is diagnosable from one line.
+            print("[AutoGUN] update check: installed v" .. currentVersion .. " is the latest (server reported v" .. remoteVersion .. ")")
             if manual then ok("Установлена последняя версия: v" .. currentVersion) end
             return
         end
