@@ -1,6 +1,6 @@
 # AutoGUN
 
-MoonLoader / SA-MP Lua script. Current release: **4.4.13**.
+MoonLoader / SA-MP Lua script. Current release: **4.4.14**.
 
 ## Files
 
