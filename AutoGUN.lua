@@ -1,7 +1,7 @@
 script_name("AutoGUN")
-script_version("4.4.12")
+script_version("4.4.13")
 
-local VERSION = "4.4.12"
+local VERSION = "4.4.13"
 script_author("timmu")
 
 require "lib.moonloader"
@@ -191,6 +191,7 @@ local function checkForUpdate(manual)
         local remoteVersion = readSmallFile(versionPath)
         os.remove(versionPath)
         if not remoteVersion or not remoteVersion:match("^%d+%.?[%d%.]*$") then
+            print("[AutoGUN] update check: server returned an invalid version payload")
             if manual then err("Не удалось получить корректную версию с сервера") end
             return
         end
@@ -263,6 +264,7 @@ local function checkForUpdate(manual)
         end)
     end, function()
         os.remove(versionPath)
+        print("[AutoGUN] update check: version download failed")
         if manual then err("Не удалось проверить обновления: MoonLoader завершил загрузку с ошибкой") end
     end)
 end
