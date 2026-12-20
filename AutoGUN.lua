@@ -1,7 +1,7 @@
 script_name("AutoGUN")
-script_version("4.4.11")
+script_version("4.4.12")
 
-local VERSION = "4.4.11"
+local VERSION = "4.4.12"
 script_author("timmu")
 
 require "lib.moonloader"
@@ -122,6 +122,16 @@ local downloadStatus = require("moonloader").download_status
 -- kill the whole script. Continue the chain from a fresh thread after a short
 -- delay, the same pattern other MoonLoader updaters use between downloads, and
 -- never let a download error propagate out of this file.
+-- Raw GitHub responses are cached by its CDN and by the local WinInet cache
+-- (max-age=300), so a just-published release can look unavailable for up to
+-- five minutes ("installed vX is the latest" right after a push). A unique
+-- query string on every request forces all caches to fetch the truth from
+-- origin - the same trick other MoonLoader updaters use.
+local function uncachedUrl(url)
+    return url .. (url:find("?", 1, true) and "&" or "?")
+        .. "ag=" .. tostring(os.time()) .. "." .. tostring(math.random(100000, 999999))
+end
+
 local function downloadFile(url, path, onComplete, onError)
     local finished = false
     local function fileHasContent()
@@ -177,7 +187,7 @@ local function checkForUpdate(manual)
     local versionPath = getGameDirectory() .. "\\moonloader\\autogun-version.tmp"
     local checksumPath = getGameDirectory() .. "\\moonloader\\" .. UPDATE_CHECKSUM_TMP
 
-    downloadFile(UPDATE_VERSION_URL, versionPath, function()
+    downloadFile(uncachedUrl(UPDATE_VERSION_URL), versionPath, function()
         local remoteVersion = readSmallFile(versionPath)
         os.remove(versionPath)
         if not remoteVersion or not remoteVersion:match("^%d+%.?[%d%.]*$") then
@@ -196,7 +206,7 @@ local function checkForUpdate(manual)
         sampAddChatMessage(toGameEncoding("{38BDF8}[AutoGUN] [i]{F8FAFC} Доступно обновление: v" .. remoteVersion), -1)
         sampAddChatMessage(toGameEncoding("{38BDF8}[AutoGUN] [i]{F8FAFC} Текущая версия: v" .. currentVersion), -1)
 
-        downloadFile(UPDATE_CHECKSUM_URL, checksumPath, function()
+        downloadFile(uncachedUrl(UPDATE_CHECKSUM_URL), checksumPath, function()
             local manifest = readSmallFile(checksumPath)
             os.remove(checksumPath)
             local manifestVersion, expectedChecksum = manifest and manifest:match("^(%d+%.?[%d%.]*)|([%x]+)$")
@@ -208,7 +218,7 @@ local function checkForUpdate(manual)
 
             local scriptPath = thisScript().path
             local tempPath = scriptPath .. UPDATE_TMP_SUFFIX
-            downloadFile(UPDATE_SCRIPT_URL, tempPath, function()
+            downloadFile(uncachedUrl(UPDATE_SCRIPT_URL), tempPath, function()
                 local valid, validationError = validateUpdateFile(tempPath, remoteVersion, expectedChecksum)
                 if not valid then
                     os.remove(tempPath)
