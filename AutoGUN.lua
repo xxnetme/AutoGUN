@@ -571,33 +571,68 @@ local function beginPurchase(weapon, argument)
     return true
 end
 
-local function findRow(style, text, weaponName)
+local function findRow(style, text, weaponName, requestedAmmo)
     local wanted = normalize(weaponName)
     local exactRows, prefixRows, partialRows = {}, {}, {}
     local row = 0
     local first = true
+    requestedAmmo = tonumber(requestedAmmo) or 0
 
     for sourceLine in tostring(text or ""):gmatch("[^\r\n]+") do
         -- In tab-list dialogs the first line contains column headers, not an item.
         if not (style == 5 and first) then
             local clean = normalize(sourceLine)
             local firstColumn = normalize(sourceLine:match("^([^\t]+)") or sourceLine)
+            local matchType
+
             if clean == wanted or firstColumn == wanted then
-                exactRows[#exactRows + 1] = row
+                matchType = exactRows
             elseif clean:sub(1, #wanted) == wanted or firstColumn:sub(1, #wanted) == wanted then
-                prefixRows[#prefixRows + 1] = row
+                matchType = prefixRows
             elseif clean:find(wanted, 1, true) or firstColumn:find(wanted, 1, true) then
-                partialRows[#partialRows + 1] = row
+                matchType = partialRows
+            end
+
+            if matchType then
+                -- Examples supported: "Desert Eagle (206 пт.)", "Desert Eagle (300 патронов)".
+                local ammo = tonumber(
+                    clean:match("%((%d+)%s*пт")
+                    or clean:match("%((%d+)%s*патрон")
+                    or clean:match("(%d+)%s*пт")
+                    or clean:match("(%d+)%s*патрон")
+                )
+                matchType[#matchType + 1] = { row = row, ammo = ammo }
             end
             row = row + 1
         end
         first = false
     end
 
-    local candidates = #exactRows > 0 and exactRows or (#prefixRows > 0 and prefixRows or partialRows)
-    if #candidates == 1 then return candidates[1], "matched" end
-    if #candidates > 1 then return nil, "ambiguous" end
-    return nil, "not_found"
+    -- Prefer exact names, then prefix, then partial matches.
+    local candidates = #exactRows > 0 and exactRows
+        or (#prefixRows > 0 and prefixRows or partialRows)
+
+    if #candidates == 0 then return nil, "not_found" end
+
+    -- Duplicate names are valid: choose the first entry with enough ammunition.
+    for _, candidate in ipairs(candidates) do
+        if candidate.ammo and candidate.ammo >= requestedAmmo then
+            return candidate.row, "matched"
+        end
+    end
+
+    -- If the dialog does not expose ammo counts, preserve compatibility and
+    -- select the first matching row. If all counts are known and too low, fail clearly.
+    local hasUnknownAmmo = false
+    for _, candidate in ipairs(candidates) do
+        if candidate.ammo == nil then
+            hasUnknownAmmo = true
+            break
+        end
+    end
+    if hasUnknownAmmo then return candidates[1].row, "matched_unverified" end
+
+    return nil, "insufficient"
 end
 
 local function isListDialog(style)
@@ -685,15 +720,15 @@ function sampev.onShowDialog(id, style, title, button1, button2, text)
     if state.step == "list" then
         if not isListDialog(style) then return end
 
-        local row, matchState = findRow(style, text, state.name)
+        local row, matchState = findRow(style, text, state.name, state.ammo)
         if row == nil then
-            -- Do not consume an unrelated list. A missing/ambiguous weapon will
-            -- end through the normal timeout instead of selecting the wrong row.
-            if matchState == "ambiguous" then
-                err("Название " .. UI.white .. state.name .. UI.muted .. " встречается несколько раз в /gun")
+            if matchState == "insufficient" then
+                err("Нет записи " .. UI.white .. state.name .. UI.muted
+                    .. " с достаточным количеством патронов (" .. state.ammo .. " шт.)")
                 resetState()
                 return false
             end
+            -- A genuinely unrelated dialog is not consumed; the normal timeout handles it.
             return
         end
 
