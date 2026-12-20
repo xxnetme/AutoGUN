@@ -1,5 +1,5 @@
 script_name("AutoGUN")
-script_version("4.4.2")
+script_version("4.4.3")
 script_author("timmu")
 
 require "lib.moonloader"
@@ -46,9 +46,11 @@ local function checkForUpdate()
         local remoteVersion = readSmallFile(versionPath)
         os.remove(versionPath)
         if not remoteVersion or not remoteVersion:match("^%d+%.?[%d%.]*$") then return end
-        if not versionIsNewer(remoteVersion, "4.4.2") then return end
+        local currentVersion = "4.4.3"
+        if not versionIsNewer(remoteVersion, currentVersion) then return end
 
-        sampAddChatMessage("{38BDF8}[AutoGUN]{F8FAFC} Update " .. remoteVersion .. " found; downloading...", -1)
+        sampAddChatMessage("{38BDF8}[AutoGUN] [i]{F8FAFC} Доступно обновление: v" .. remoteVersion, -1)
+        sampAddChatMessage("{38BDF8}[AutoGUN] [i]{F8FAFC} Текущая версия: v" .. currentVersion, -1)
         local scriptPath = thisScript().path
         local tempPath = scriptPath .. UPDATE_TMP_SUFFIX
         downloadUrlToFile(UPDATE_SCRIPT_URL, tempPath, function(_, downloadStatus)
