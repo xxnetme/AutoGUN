@@ -1,7 +1,7 @@
 {
   "name": "AutoGUN",
-  "version": "4.4.15",
+  "version": "4.4.16",
   "download_url": "https://raw.githubusercontent.com/xxnetme/AutoGUN/main/AutoGUN.lua",
-  "notes": "v4.4.15: test release - remove the stale AutoGUN.lua.autogun-backup on startup (backups are only needed until a successful reload and used to accumulate forever).",
+  "notes": "v4.4.16: log the version the server actually returned in the 'is the latest' marker, making stale-content checks (CDN/origin propagation windows) diagnosable from a single log line.",
   "version_url": "https://raw.githubusercontent.com/xxnetme/AutoGUN/main/version.txt"
 }
