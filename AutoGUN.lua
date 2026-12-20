@@ -1,7 +1,7 @@
 script_name("AutoGUN")
-script_version("4.4.10")
+script_version("4.4.11")
 
-local VERSION = "4.4.10"
+local VERSION = "4.4.11"
 script_author("timmu")
 
 require "lib.moonloader"
@@ -187,9 +187,11 @@ local function checkForUpdate(manual)
 
         local currentVersion = VERSION
         if not versionIsNewer(remoteVersion, currentVersion) then
+            print("[AutoGUN] update check: installed v" .. currentVersion .. " is the latest")
             if manual then ok("Установлена последняя версия: v" .. currentVersion) end
             return
         end
+        print("[AutoGUN] update check: v" .. remoteVersion .. " available, updating from v" .. currentVersion)
 
         sampAddChatMessage(toGameEncoding("{38BDF8}[AutoGUN] [i]{F8FAFC} Доступно обновление: v" .. remoteVersion), -1)
         sampAddChatMessage(toGameEncoding("{38BDF8}[AutoGUN] [i]{F8FAFC} Текущая версия: v" .. currentVersion), -1)
@@ -237,6 +239,7 @@ local function checkForUpdate(manual)
                 end
 
                 -- Keep the backup until MoonLoader reloads successfully; do not delete it here.
+                print("[AutoGUN] update v" .. remoteVersion .. " installed; reload the script or restart the game")
                 if manual then ok("Обновление v" .. remoteVersion .. " установлено. Перезагрузи скрипт или игру.")
                 else sampAddChatMessage("{34D399}[AutoGUN]{F8FAFC} Update v" .. remoteVersion .. " verified and installed. Reload the script or restart the game.", -1) end
             end, function()
