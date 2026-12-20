@@ -1,7 +1,7 @@
 script_name("AutoGUN")
-script_version("4.4.4")
+script_version("4.4.5")
 
-local VERSION = "4.4.4"
+local VERSION = "4.4.5"
 script_author("timmu")
 
 require "lib.moonloader"
@@ -106,6 +106,8 @@ local function validateUpdateFile(path, expectedVersion, expectedChecksum)
     end
     return true
 end
+
+local info, err, ok
 
 local function checkForUpdate(manual)
     manual = manual == true
@@ -313,10 +315,10 @@ local function line(text)
     addChatMessageSafe(UI.prefix .. UI.muted .. "  | " .. tostring(text or ""), -1)
 end
 
-local function ok(text) chat("ok", text) end
-local function err(text) chat("err", text) end
+ok = function(text) chat("ok", text) end
+err = function(text) chat("err", text) end
 local function warn(text) chat("warn", text) end
-local function info(text) chat("info", text) end
+info = function(text) chat("info", text) end
 
 -- =========================================================
 --  ВСПОМОГАТЕЛЬНЫЕ ФУНКЦИИ
