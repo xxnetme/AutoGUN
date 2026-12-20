@@ -1,7 +1,7 @@
 script_name("AutoGUN")
-script_version("4.4.9")
+script_version("4.4.10")
 
-local VERSION = "4.4.9"
+local VERSION = "4.4.10"
 script_author("timmu")
 
 require "lib.moonloader"
@@ -115,6 +115,13 @@ local downloadStatus = require("moonloader").download_status
 -- with STATUSEX_ENDDOWNLOAD only (small files, cached responses, some MoonLoader
 -- builds never emit the data-complete status), so the final notification decides
 -- by the file that actually arrived: content present -> success, otherwise failure.
+--
+-- The next step of the update chain must NOT start from inside the current
+-- download's callback: MoonLoader still holds the download session there and a
+-- nested downloadUrlToFile fails with "device or resource busy", which used to
+-- kill the whole script. Continue the chain from a fresh thread after a short
+-- delay, the same pattern other MoonLoader updaters use between downloads, and
+-- never let a download error propagate out of this file.
 local function downloadFile(url, path, onComplete, onError)
     local finished = false
     local function fileHasContent()
@@ -128,19 +135,29 @@ local function downloadFile(url, path, onComplete, onError)
         if finished then return end
         finished = true
         if success then
-            onComplete()
+            lua_thread.create(function()
+                wait(250)
+                local okRun, runError = pcall(onComplete)
+                if not okRun then
+                    print("[AutoGUN] update step failed: " .. tostring(runError))
+                    err("Шаг обновления не выполнен, подробности в moonloader.log")
+                end
+            end)
         else
             os.remove(path)
             onError()
         end
     end
-    downloadUrlToFile(url, path, function(_, status)
+    local started = pcall(downloadUrlToFile, url, path, function(_, status)
         if status == downloadStatus.STATUS_ENDDOWNLOADDATA then
             finish(true)
         elseif status == downloadStatus.STATUSEX_ENDDOWNLOAD then
             finish(fileHasContent())
         end
     end)
+    if not started then
+        finish(false)
+    end
 end
 
 local function checkForUpdate(manual)
