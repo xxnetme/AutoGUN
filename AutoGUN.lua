@@ -1,5 +1,7 @@
 script_name("AutoGUN")
 script_version("4.4.3")
+
+local VERSION = "4.4.3"
 script_author("timmu")
 
 require "lib.moonloader"
@@ -46,7 +48,7 @@ local function checkForUpdate()
         local remoteVersion = readSmallFile(versionPath)
         os.remove(versionPath)
         if not remoteVersion or not remoteVersion:match("^%d+%.?[%d%.]*$") then return end
-        local currentVersion = "4.4.3"
+        local currentVersion = VERSION
         if not versionIsNewer(remoteVersion, currentVersion) then return end
 
         sampAddChatMessage("{38BDF8}[AutoGUN] [i]{F8FAFC} Доступно обновление: v" .. remoteVersion, -1)
@@ -1418,7 +1420,7 @@ if guiAvailable then
                 for _, item in ipairs(colors) do imgui.PushStyleColor(item[1], item[2]) end
 
                 imgui.SetNextWindowSize(imgui.ImVec2(1080, 690), imgui.Cond.FirstUseEver)
-                local visible = imgui.Begin(guiText("AutoGUN v4.4.2  |  Electric Blue Control Center"), bindGui.open)
+                local visible = imgui.Begin(guiText("AutoGUN v" .. VERSION .. "  |  Electric Blue Control Center"), bindGui.open)
                 if visible then
                     -- Compact left navigation rail.
                     imgui.BeginChild("##ag_sidebar", imgui.ImVec2(82, 0), true)
@@ -1450,7 +1452,7 @@ if guiAvailable then
                     drawSideTab("settings", "SET")
                     imgui.Separator()
                     imgui.Spacing()
-                    imgui.TextDisabled(guiText("v4.4.2"))
+                    imgui.TextDisabled(guiText("v" .. VERSION))
                     imgui.TextDisabled(guiText("timmu"))
                     imgui.EndChild()
 
@@ -1812,7 +1814,7 @@ if guiAvailable then
                             imgui.TextDisabled(guiText("Конфигурация хранится в AutoGUN.ini."))
                         end
                         imgui.Spacing()
-                        imgui.TextDisabled(guiText("Версия 4.4.2  |  Автор timmu  |  GUI не обязателен для работы команд и биндов."))
+                        imgui.TextDisabled(guiText("Версия " .. VERSION .. "  |  Автор timmu  |  GUI не обязателен для работы команд и биндов."))
                         imgui.EndChild()
                     end
                     imgui.EndChild() -- ##ag_main
@@ -1903,7 +1905,7 @@ function main()
         end
     end)
 
-    info(UI.white .. "AutoGUN v4.4.2 \xe7\xe0\xe3\xf0\xf3\xe6\xe5\xed" .. UI.muted .. " | " .. #weapons
+    info(UI.white .. "AutoGUN v" .. VERSION .. " \xe7\xe0\xe3\xf0\xf3\xe6\xe5\xed" .. UI.muted .. " | " .. #weapons
         .. " \xee\xf0\xf3\xe6. | " .. #binds .. " \xe1\xe8\xed\xe4. | " .. UI.accent .. "/gunhelp")
 
     while true do
