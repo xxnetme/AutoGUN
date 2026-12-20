@@ -75,7 +75,9 @@ local function crc32File(path)
         end
     end
     file:close()
-    return string.format("%08x", bit.bnot(crc)), bytes
+    local finalCrc = bit.bnot(crc)
+    if finalCrc < 0 then finalCrc = finalCrc + 4294967296 end
+    return string.format("%08x", finalCrc), bytes
 end
 
 local function validateUpdateFile(path, expectedVersion, expectedChecksum)
