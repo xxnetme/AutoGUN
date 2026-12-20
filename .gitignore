@@ -38,3 +38,9 @@ luac.out
 *.i*86
 *.x86_64
 *.hex
+
+# AutoGUN updater artifacts (appear when the script runs from a checkout)
+*.autogun-update.tmp
+*.autogun-backup
+autogun-checksum.tmp
+autogun-version.tmp
