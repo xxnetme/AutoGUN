@@ -1,7 +1,7 @@
 {
   "name": "AutoGUN",
-  "version": "4.4.12",
+  "version": "4.4.13",
   "download_url": "https://raw.githubusercontent.com/xxnetme/AutoGUN/main/AutoGUN.lua",
-  "notes": "v4.4.12: append a unique query string to every update download (version, checksum, script) so CDN and WinInet caches (max-age=300) cannot hide a fresh release for up to five minutes or serve a mismatched script.",
+  "notes": "v4.4.13: log the previously silent auto-check failures (version download failed / invalid version payload) to moonloader.log, so every update-check outcome is diagnosable.",
   "version_url": "https://raw.githubusercontent.com/xxnetme/AutoGUN/main/version.txt"
 }
