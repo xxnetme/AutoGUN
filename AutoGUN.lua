@@ -1,7 +1,7 @@
 script_name("AutoGUN")
-script_version("4.4.5")
+script_version("4.4.6")
 
-local VERSION = "4.4.5"
+local VERSION = "4.4.6"
 script_author("timmu")
 
 require "lib.moonloader"
@@ -108,6 +108,25 @@ local function validateUpdateFile(path, expectedVersion, expectedChecksum)
 end
 
 local info, err, ok
+local downloadStatus = require("moonloader").download_status
+
+-- downloadUrlToFile emits progress/status notifications, not HTTP status codes.
+-- Only STATUS_ENDDOWNLOADDATA means the file data is ready; STATUSEX_ENDDOWNLOAD
+-- is the final notification and represents failure only if no data-complete event arrived.
+local function downloadFile(url, path, onComplete, onError)
+    local completed = false
+    downloadUrlToFile(url, path, function(_, status)
+        if status == downloadStatus.STATUS_ENDDOWNLOADDATA then
+            if completed then return end
+            completed = true
+            onComplete()
+        elseif status == downloadStatus.STATUSEX_ENDDOWNLOAD and not completed then
+            completed = true
+            os.remove(path)
+            onError()
+        end
+    end)
+end
 
 local function checkForUpdate(manual)
     manual = manual == true
@@ -115,21 +134,22 @@ local function checkForUpdate(manual)
         if manual then err("Функция загрузки недоступна в этой версии MoonLoader") end
         return
     end
+    if type(downloadStatus) ~= "table"
+        or not downloadStatus.STATUS_ENDDOWNLOADDATA
+        or not downloadStatus.STATUSEX_ENDDOWNLOAD then
+        if manual then err("В этой версии MoonLoader недоступны статусы загрузки") end
+        return
+    end
     if manual then info("Проверяю наличие обновлений...") end
 
     local versionPath = getGameDirectory() .. "\\moonloader\\autogun-version.tmp"
     local checksumPath = getGameDirectory() .. "\\moonloader\\" .. UPDATE_CHECKSUM_TMP
 
-    downloadUrlToFile(UPDATE_VERSION_URL, versionPath, function(_, status)
-        if status ~= 200 then
-            os.remove(versionPath)
-            if manual then err("Не удалось проверить обновления (HTTP " .. tostring(status) .. ")") end
-            return
-        end
+    downloadFile(UPDATE_VERSION_URL, versionPath, function()
         local remoteVersion = readSmallFile(versionPath)
         os.remove(versionPath)
         if not remoteVersion or not remoteVersion:match("^%d+%.?[%d%.]*$") then
-            if manual then err("Сервер вернул некорректную версию") end
+            if manual then err("Не удалось получить корректную версию с сервера") end
             return
         end
 
@@ -142,14 +162,7 @@ local function checkForUpdate(manual)
         sampAddChatMessage("{38BDF8}[AutoGUN] [i]{F8FAFC} Доступно обновление: v" .. remoteVersion, -1)
         sampAddChatMessage("{38BDF8}[AutoGUN] [i]{F8FAFC} Текущая версия: v" .. currentVersion, -1)
 
-        downloadUrlToFile(UPDATE_CHECKSUM_URL, checksumPath, function(_, checksumStatus)
-            if checksumStatus ~= 200 then
-                os.remove(checksumPath)
-                if manual then err("Не удалось загрузить манифест проверки (HTTP " .. tostring(checksumStatus) .. ")") end
-                sampAddChatMessage("{FB7185}[AutoGUN]{F8FAFC} Update verification manifest unavailable; current version kept.", -1)
-                return
-            end
-
+        downloadFile(UPDATE_CHECKSUM_URL, checksumPath, function()
             local manifest = readSmallFile(checksumPath)
             os.remove(checksumPath)
             local manifestVersion, expectedChecksum = manifest and manifest:match("^(%d+%.?[%d%.]*)|([%x]+)$")
@@ -161,14 +174,7 @@ local function checkForUpdate(manual)
 
             local scriptPath = thisScript().path
             local tempPath = scriptPath .. UPDATE_TMP_SUFFIX
-            downloadUrlToFile(UPDATE_SCRIPT_URL, tempPath, function(_, downloadStatus)
-                if downloadStatus ~= 200 then
-                    os.remove(tempPath)
-                    if manual then err("Не удалось скачать обновление (HTTP " .. tostring(downloadStatus) .. ")") end
-                    sampAddChatMessage("{FB7185}[AutoGUN]{F8FAFC} Update download failed; current version kept.", -1)
-                    return
-                end
-
+            downloadFile(UPDATE_SCRIPT_URL, tempPath, function()
                 local valid, validationError = validateUpdateFile(tempPath, remoteVersion, expectedChecksum)
                 if not valid then
                     os.remove(tempPath)
@@ -201,8 +207,18 @@ local function checkForUpdate(manual)
                 -- Keep the backup until MoonLoader reloads successfully; do not delete it here.
                 if manual then ok("Обновление v" .. remoteVersion .. " установлено. Перезагрузи скрипт или игру.")
                 else sampAddChatMessage("{34D399}[AutoGUN]{F8FAFC} Update v" .. remoteVersion .. " verified and installed. Reload the script or restart the game.", -1) end
+            end, function()
+                if manual then err("Не удалось скачать файл обновления: MoonLoader завершил загрузку с ошибкой") end
+                sampAddChatMessage("{FB7185}[AutoGUN]{F8FAFC} Update download failed; current version kept.", -1)
             end)
+        end, function()
+            os.remove(checksumPath)
+            if manual then err("Не удалось загрузить манифест проверки: MoonLoader завершил загрузку с ошибкой") end
+            sampAddChatMessage("{FB7185}[AutoGUN]{F8FAFC} Update verification manifest unavailable; current version kept.", -1)
         end)
+    end, function()
+        os.remove(versionPath)
+        if manual then err("Не удалось проверить обновления: MoonLoader завершил загрузку с ошибкой") end
     end)
 end
 
