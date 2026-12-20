@@ -1,7 +1,7 @@
 script_name("AutoGUN")
-script_version("4.4.8")
+script_version("4.4.9")
 
-local VERSION = "4.4.8"
+local VERSION = "4.4.9"
 script_author("timmu")
 
 require "lib.moonloader"
@@ -174,8 +174,8 @@ local function checkForUpdate(manual)
             return
         end
 
-        sampAddChatMessage("{38BDF8}[AutoGUN] [i]{F8FAFC} Доступно обновление: v" .. remoteVersion, -1)
-        sampAddChatMessage("{38BDF8}[AutoGUN] [i]{F8FAFC} Текущая версия: v" .. currentVersion, -1)
+        sampAddChatMessage(toGameEncoding("{38BDF8}[AutoGUN] [i]{F8FAFC} Доступно обновление: v" .. remoteVersion), -1)
+        sampAddChatMessage(toGameEncoding("{38BDF8}[AutoGUN] [i]{F8FAFC} Текущая версия: v" .. currentVersion), -1)
 
         downloadFile(UPDATE_CHECKSUM_URL, checksumPath, function()
             local manifest = readSmallFile(checksumPath)
