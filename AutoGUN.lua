@@ -1,7 +1,7 @@
 script_name("AutoGUN")
-script_version("4.4.6")
+script_version("4.4.7")
 
-local VERSION = "4.4.6"
+local VERSION = "4.4.7"
 script_author("timmu")
 
 require "lib.moonloader"
@@ -274,8 +274,18 @@ local UI = {
 local CHAT_MESSAGE_LIMIT = 140
 local CHAT_CONTINUATION_PREFIX = UI.prefix .. UI.muted .. "  | "
 
+-- Source files are UTF-8, while SA-MP chat and MoonLoader console expect CP1251.
+local function toGameEncoding(value)
+    local textValue = tostring(value or "")
+    if encodingAvailable and encoding and type(encoding.CP1251) == "function" then
+        local success, converted = pcall(encoding.CP1251, textValue)
+        if success and converted then return converted end
+    end
+    return textValue
+end
+
 local function addChatMessageSafe(message, color)
-    message = tostring(message or "")
+    message = toGameEncoding(message)
     color = color or -1
 
     if #message <= CHAT_MESSAGE_LIMIT then
@@ -472,7 +482,7 @@ local function saveWeapons()
 
     local called, result = pcall(inicfg.save, data, INI_PATH)
     if not called or result == false then
-        print("[AutoGUN] Ошибка сохранения INI: " .. tostring(result))
+        print(toGameEncoding("[AutoGUN] Ошибка сохранения INI: " .. tostring(result)))
         err("Не удалось сохранить AutoGUN.ini")
         return false
     end
@@ -497,7 +507,7 @@ local function loadWeapons()
     }
     local called, data = pcall(inicfg.load, defaults, INI_PATH)
     if not called or type(data) ~= "table" then
-        print("[AutoGUN] Ошибка чтения INI: " .. tostring(data))
+        print(toGameEncoding("[AutoGUN] Ошибка чтения INI: " .. tostring(data)))
         warn("AutoGUN.ini не прочитан - создан пустой список")
         saveWeapons()
         return
@@ -1967,7 +1977,7 @@ if guiAvailable then
 
     if not guiSetupOk then
         guiAvailable = false
-        print("[AutoGUN] GUI setup failed: " .. tostring(guiSetupError))
+        print(toGameEncoding("[AutoGUN] GUI setup failed: " .. tostring(guiSetupError)))
     end
 end
 
@@ -1979,7 +1989,7 @@ local function safeCallback(label, callback)
             return debug.traceback(tostring(message), 2)
         end)
         if not success then
-            print("[AutoGUN] Ошибка " .. label .. ": " .. tostring(trace))
+            print(toGameEncoding("[AutoGUN] Ошибка " .. label .. ": " .. tostring(trace)))
             err(label .. " - ошибка. Подробности в moonloader.log")
         end
     end
@@ -1988,7 +1998,7 @@ end
 local function registerControlCommand(command, callback)
     local called, result = pcall(sampRegisterChatCommand, command, safeCallback("/" .. command, callback))
     if not called or not result then
-        print("[AutoGUN] Не удалось зарегистрировать /" .. command .. ": " .. tostring(result))
+        print(toGameEncoding("[AutoGUN] Не удалось зарегистрировать /" .. command .. ": " .. tostring(result)))
         err("Не удалось подключить /" .. command)
         return false
     end
