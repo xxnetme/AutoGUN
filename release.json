@@ -1,7 +1,7 @@
 {
   "name": "AutoGUN",
-  "version": "4.4.10",
+  "version": "4.4.11",
   "download_url": "https://raw.githubusercontent.com/xxnetme/AutoGUN/main/AutoGUN.lua",
-  "notes": "v4.4.10: continue the update chain from a deferred thread instead of inside a download callback, fixing the fatal 'device or resource busy' crash that killed the script when an update was available; download start errors are now contained instead of stopping the script.",
+  "notes": "v4.4.11: test release - log every update-check outcome (latest / update available / installed) to moonloader.log in addition to chat, so the auto-update flow can be verified end-to-end.",
   "version_url": "https://raw.githubusercontent.com/xxnetme/AutoGUN/main/version.txt"
 }
